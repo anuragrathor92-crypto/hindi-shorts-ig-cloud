@@ -1,0 +1,42 @@
+name: Instagram 7AM & 7PM Auto-Post
+
+on:
+  schedule:
+    # 01:30 UTC = 07:00 AM IST | 13:30 UTC = 07:00 PM IST
+    - cron: '30 1 * * *'
+    - cron: '30 13 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  publish-reels:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Install requests
+        run: pip install requests
+
+      - name: Publish due Instagram Reels
+        env:
+          IG_ANURAG_ACCOUNT_ID: ${{ secrets.IG_ANURAG_ACCOUNT_ID }}
+          IG_ANURAG_ACCESS_TOKEN: ${{ secrets.IG_ANURAG_ACCESS_TOKEN }}
+          IG_PJS_ACCOUNT_ID: ${{ secrets.IG_PJS_ACCOUNT_ID }}
+          IG_PJS_ACCESS_TOKEN: ${{ secrets.IG_PJS_ACCESS_TOKEN }}
+        run: python cloud_publish_instagram.py
+
+      - name: Commit updated queue and cleanup published videos
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git add -A
+          git diff --cached --quiet || git commit -m "Auto-published due Instagram Reels"
+          git push

@@ -1,0 +1,35 @@
+============================================================
+  GITHUB ACTIONS 24/7 CLOUD INSTAGRAM AUTO-POST SETUP
+  (Laptop band rehne par bhi 7:00 AM & 7:00 PM IST post!)
+============================================================
+
+STEP 1: GitHub par ek PRIVATE Repository banayein (1 minute)
+1. https://github.com/new kholein.
+2. Repository name: hindi-shorts-ig-cloud
+3. Privacy: PRIVATE chunein (zaroori hai!) -> Create repository dabayein.
+
+STEP 2: Is ZIP ki files us repo mein dalein
+1. Apne PC mein kisi folder (jaise C:\hindi-shorts-ig-cloud) mein repo clone karein:
+   git clone https://github.com/APNA_USERNAME/hindi-shorts-ig-cloud.git C:\hindi-shorts-ig-cloud
+2. Is ZIP se yeh files C:\hindi-shorts-ig-cloud mein copy karein:
+   - .github/workflows/instagram_auto_post.yml
+   - cloud_publish_instagram.py
+   - cloud_queue.json
+3. Aur sync_to_github_cloud.py ko apne purane folder mein copy karein:
+   G:\My Drive\Hindi_Shorts_Auto_Publisher\Hindi_Shorts_Auto_Publisher\
+
+STEP 3: GitHub Secrets mein Instagram ID aur Token dalein (Sirf 1 baar)
+1. GitHub repo -> Settings -> Secrets and variables -> Actions -> New repository secret.
+2. Yeh 4 secrets add karein (apni .env file se copy karke):
+   - IG_ANURAG_ACCOUNT_ID     = 17841403864614950
+   - IG_ANURAG_ACCESS_TOKEN   = (Meta se naya token)
+   - IG_PJS_ACCOUNT_ID        = 17841428483170159
+   - IG_PJS_ACCESS_TOKEN      = (Meta se naya token)
+
+STEP 4: Hafte mein 1 baar sync karein aur laptop band kar dein!
+Apne Hindi_Shorts_Auto_Publisher folder mein cmd kholkar bas yeh chalayein:
+   python weekly_batch.py
+   python sync_to_github_cloud.py --repo-dir "C:\hindi-shorts-ig-cloud"
+
+BAS! Ab YouTube aur Instagram dono roz subah 7:00 AM aur shaam 7:00 PM
+apne-aap post honge—chahe aapka laptop aur internet band hi kyun na ho!
