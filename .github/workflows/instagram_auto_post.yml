@@ -1,4 +1,4 @@
-name: Instagram 7AM & 7PM Auto-Post
+name: Instagram & Facebook Page 7AM & 7PM Auto-Post
 
 on:
   schedule:
@@ -25,12 +25,16 @@ jobs:
       - name: Install requests
         run: pip install requests
 
-      - name: Publish due Instagram Reels
+      - name: Publish due Instagram & Facebook Page Reels
         env:
           IG_ANURAG_ACCOUNT_ID: ${{ secrets.IG_ANURAG_ACCOUNT_ID }}
           IG_ANURAG_ACCESS_TOKEN: ${{ secrets.IG_ANURAG_ACCESS_TOKEN }}
           IG_PJS_ACCOUNT_ID: ${{ secrets.IG_PJS_ACCOUNT_ID }}
           IG_PJS_ACCESS_TOKEN: ${{ secrets.IG_PJS_ACCESS_TOKEN }}
+          FB_ANURAG_PAGE_ID: ${{ secrets.FB_ANURAG_PAGE_ID }}
+          FB_ANURAG_PAGE_TOKEN: ${{ secrets.FB_ANURAG_PAGE_TOKEN }}
+          FB_PJS_PAGE_ID: ${{ secrets.FB_PJS_PAGE_ID }}
+          FB_PJS_PAGE_TOKEN: ${{ secrets.FB_PJS_PAGE_TOKEN }}
         run: python cloud_publish_instagram.py
 
       - name: Commit updated queue and cleanup published videos
@@ -38,5 +42,5 @@ jobs:
           git config user.name "github-actions[bot]"
           git config user.email "github-actions[bot]@users.noreply.github.com"
           git add -A
-          git diff --cached --quiet || git commit -m "Auto-published due Instagram Reels"
+          git diff --cached --quiet || git commit -m "Auto-published due IG & FB Reels"
           git push

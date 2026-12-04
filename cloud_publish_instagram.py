@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """
-24/7 Cloud Instagram Reels Auto-Publisher (GitHub Actions)
-Publishes due Reels directly via Meta Resumable Upload (rupload.facebook.com)
+24/7 Cloud Instagram + Facebook Page Reels Auto-Publisher (GitHub Actions)
+Publishes due Reels directly to Instagram AND Facebook Pages via Meta rupload API
 even when the user's laptop is completely OFF.
 """
 
@@ -24,7 +24,7 @@ def get_graph_base(access_token: str) -> str:
     return GRAPH_API
 
 
-def publish_reel(ig_user_id: str, access_token: str, video_path: Path, caption: str) -> str:
+def publish_ig_reel(ig_user_id: str, access_token: str, video_path: Path, caption: str) -> str:
     base = get_graph_base(access_token)
     video_bytes = video_path.read_bytes()
 
@@ -85,14 +85,65 @@ def publish_reel(ig_user_id: str, access_token: str, video_path: Path, caption: 
     return r2.json()["id"]
 
 
+def publish_fb_page_reel(page_id: str, page_token: str, video_path: Path, description: str) -> str:
+    video_bytes = video_path.read_bytes()
+
+    # 1. Start Facebook Page Reel upload session
+    r1 = requests.post(
+        f"{GRAPH_API}/{page_id}/video_reels",
+        data={"upload_phase": "start", "access_token": page_token},
+        timeout=60,
+    )
+    if not r1.ok:
+        raise RuntimeError(f"FB Reel start error ({r1.status_code}): {r1.text}")
+
+    res1 = r1.json()
+    video_id = res1["video_id"]
+    upload_url = res1.get("upload_url") or f"https://rupload.facebook.com/video-upload/v21.0/{video_id}"
+
+    # 2. Upload MP4 bytes directly to Meta
+    r_up = requests.post(
+        upload_url,
+        headers={
+            "Authorization": f"OAuth {page_token}",
+            "offset": "0",
+            "file_size": str(len(video_bytes)),
+        },
+        data=video_bytes,
+        timeout=300,
+    )
+    if not r_up.ok:
+        raise RuntimeError(f"FB Reel upload error ({r_up.status_code}): {r_up.text}")
+
+    # 3. Finish & Publish Reel on Facebook Page
+    r3 = requests.post(
+        f"{GRAPH_API}/{page_id}/video_reels",
+        data={
+            "upload_phase": "finish",
+            "video_id": video_id,
+            "video_state": "PUBLISHED",
+            "description": description,
+            "access_token": page_token,
+        },
+        timeout=60,
+    )
+    if not r3.ok:
+        raise RuntimeError(f"FB Reel finish error ({r3.status_code}): {r3.text}")
+    return str(video_id)
+
+
 def main() -> None:
     if not QUEUE_FILE.exists():
         print("[INFO] cloud_queue.json not found. Nothing to publish.")
         return
 
-    creds = {
+    ig_creds = {
         "anurag": (os.getenv("IG_ANURAG_ACCOUNT_ID", "").strip(), os.getenv("IG_ANURAG_ACCESS_TOKEN", "").strip()),
         "premanand": (os.getenv("IG_PJS_ACCOUNT_ID", "").strip(), os.getenv("IG_PJS_ACCESS_TOKEN", "").strip()),
+    }
+    fb_creds = {
+        "anurag": (os.getenv("FB_ANURAG_PAGE_ID", "").strip(), os.getenv("FB_ANURAG_PAGE_TOKEN", "").strip()),
+        "premanand": (os.getenv("FB_PJS_PAGE_ID", "").strip(), os.getenv("FB_PJS_PAGE_TOKEN", "").strip()),
     }
 
     queue = json.loads(QUEUE_FILE.read_text(encoding="utf-8"))
@@ -106,30 +157,41 @@ def main() -> None:
             continue
 
         due_time = dt.datetime.fromisoformat(item["scheduled_at"])
-        # GitHub Actions cron can fire a few minutes early/late; allow 30-min window
         if due_time > now + dt.timedelta(minutes=30):
             continue
 
         vpath = Path("videos") / item["cloud_video_filename"]
-        ig_id, token = creds.get(ch, ("", ""))
+        ig_id, ig_token = ig_creds.get(ch, ("", ""))
+        fb_id, fb_token = fb_creds.get(ch, ("", ""))
         caption = f"{item['caption']}\n\n{' '.join(item.get('hashtags', []))}"
 
         if not vpath.exists():
             print(f"[WARN] Video file missing in repo: {vpath}")
             continue
-        if not (ig_id and token):
-            print(f"[SKIP] Missing GitHub Secrets for {ch}")
+        if not (ig_id and ig_token):
+            print(f"[SKIP] Missing Instagram Secrets for {ch}")
             continue
 
         print(f"[CLOUD IG] Publishing {ch} -> {vpath.name} (scheduled {item['scheduled_at']})")
-        media_id = publish_reel(ig_id, token, vpath, caption)
+        media_id = publish_ig_reel(ig_id, ig_token, vpath, caption)
         item["instagram_status"] = "published"
         item["instagram_media_id"] = media_id
-        published_channels.add(ch)
-        changed = True
         print(f"[PUBLISHED IG] {ch} -> Media ID: {media_id}")
 
-        # Remove published MP4 so repo stays lightweight
+        if fb_id and fb_token:
+            try:
+                print(f"[CLOUD FB] Publishing {ch} Page Reel -> {vpath.name}...")
+                fb_vid = publish_fb_page_reel(fb_id, fb_token, vpath, caption)
+                item["facebook_status"] = "published"
+                item["facebook_video_id"] = fb_vid
+                print(f"[PUBLISHED FB] {ch} -> Video ID: {fb_vid}")
+            except Exception as exc:
+                item["facebook_status"] = f"error: {exc}"
+                print(f"[WARN FB] {ch} Page publish failed: {exc}")
+
+        published_channels.add(ch)
+        changed = True
+
         try:
             vpath.unlink()
             print(f"[CLEANUP] Removed {vpath.name} from cloud repo")
@@ -139,7 +201,7 @@ def main() -> None:
         QUEUE_FILE.write_text(json.dumps(queue, ensure_ascii=False, indent=2), encoding="utf-8")
 
     if not changed:
-        print(f"[INFO] No due Instagram Reels at {now.strftime('%Y-%m-%d %H:%M IST')}.")
+        print(f"[INFO] No due Reels at {now.strftime('%Y-%m-%d %H:%M IST')}.")
 
 
 if __name__ == "__main__":
