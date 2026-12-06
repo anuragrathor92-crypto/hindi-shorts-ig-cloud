@@ -292,8 +292,9 @@
     "pjs_image": null,
     "scheduled_at": "2026-12-06T19:00:00+05:30",
     "youtube_status": "pending",
-    "instagram_status": "pending",
-    "cloud_video_filename": "Anurag_Rathor_3989646088753809777_36140423131.mp4"
+    "instagram_status": "published",
+    "cloud_video_filename": "Anurag_Rathor_3989646088753809777_36140423131.mp4",
+    "instagram_media_id": "18028943837947516"
   },
   {
     "channel": "premanand",
@@ -324,8 +325,9 @@
     "pjs_image": "PJS_007.png",
     "scheduled_at": "2026-12-06T19:00:00+05:30",
     "youtube_status": "pending",
-    "instagram_status": "pending",
-    "cloud_video_filename": "Premanand_Jeevan_Sutra_3989646088753809777_36140423131.mp4"
+    "instagram_status": "published",
+    "cloud_video_filename": "Premanand_Jeevan_Sutra_3989646088753809777_36140423131.mp4",
+    "instagram_media_id": "18125137933944463"
   },
   {
     "channel": "anurag",
