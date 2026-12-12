@@ -28,36 +28,49 @@ def publish_ig_reel(ig_user_id: str, access_token: str, video_path: Path, captio
     base = get_graph_base(access_token)
     video_bytes = video_path.read_bytes()
 
-    r1 = requests.post(
-        f"{base}/{ig_user_id}/media",
-        data={
-            "media_type": "REELS",
-            "upload_type": "resumable",
-            "caption": caption,
-            "share_to_feed": "true",
-            "access_token": access_token,
-        },
-        timeout=60,
-    )
-    if not r1.ok:
-        raise RuntimeError(f"Instagram container error ({r1.status_code}): {r1.text}")
+    creation_id = None
+    last_err = None
+    for attempt in range(1, 4):
+        r1 = requests.post(
+            f"{base}/{ig_user_id}/media",
+            data={
+                "media_type": "REELS",
+                "upload_type": "resumable",
+                "caption": caption,
+                "share_to_feed": "true",
+                "access_token": access_token,
+            },
+            timeout=60,
+        )
+        if not r1.ok:
+            last_err = f"Instagram container error ({r1.status_code}): {r1.text}"
+            time.sleep(5)
+            continue
 
-    res1 = r1.json()
-    creation_id = res1["id"]
-    upload_uri = res1.get("uri") or f"https://rupload.facebook.com/ig-api-upload/v21.0/{creation_id}"
+        res1 = r1.json()
+        creation_id = res1["id"]
+        upload_uri = res1.get("uri") or f"https://rupload.facebook.com/ig-api-upload/v21.0/{creation_id}"
 
-    r_up = requests.post(
-        upload_uri,
-        headers={
-            "Authorization": f"OAuth {access_token}",
-            "offset": "0",
-            "file_size": str(len(video_bytes)),
-        },
-        data=video_bytes,
-        timeout=300,
-    )
-    if not r_up.ok:
-        raise RuntimeError(f"Instagram binary upload error ({r_up.status_code}): {r_up.text}")
+        r_up = requests.post(
+            upload_uri,
+            headers={
+                "Authorization": f"OAuth {access_token}",
+                "offset": "0",
+                "file_size": str(len(video_bytes)),
+                "Content-Type": "application/octet-stream",
+            },
+            data=video_bytes,
+            timeout=300,
+        )
+        if r_up.ok:
+            last_err = None
+            break
+        last_err = f"Instagram binary upload error ({r_up.status_code}): {r_up.text}"
+        print(f"  [IG] Upload attempt {attempt}/3 failed, retrying in 8s... {last_err}")
+        time.sleep(8)
+
+    if last_err or not creation_id:
+        raise RuntimeError(last_err or "Instagram upload failed")
 
     for _ in range(36):
         st = requests.get(
